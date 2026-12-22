@@ -170,6 +170,82 @@
       font-size: 13px;
       text-align: center;
     }
+
+    /* ป๊อปอัพ Success */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-bg.show { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 340px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 26px 24px 22px;
+      background: #fff;
+      border-radius: 28px;
+      text-align: center;
+    }
+
+    .modal-icon {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      background: var(--pink);
+      color: #fff;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 58px;
+    }
+
+    .modal h2 {
+      margin: 0;
+      color: var(--pink);
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .modal-sub {
+      margin: 2px 0 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--grey);
+    }
+
+    .modal-detail {
+      padding: 14px 18px;
+      background: var(--cream);
+      border-radius: 20px;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    .modal-row { margin-bottom: 8px; }
+    .modal-row:last-child { margin-bottom: 0; }
+
+    .modal-label {
+      font-size: 11.5px;
+      color: var(--grey);
+    }
+
+    .modal-value {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .modal button { width: 60%; margin-top: 18px; }
   </style>
 </head>
 
@@ -203,11 +279,23 @@
     </div>
   </div>
 
+  <!-- ป๊อปอัพ Success -->
+  <div id="successModal" class="modal-bg">
+    <div class="modal">
+      <div class="modal-icon">✓</div>
+      <h2>Success!</h2>
+      <p id="modalSub" class="modal-sub"></p>
+      <div id="modalDetail" class="modal-detail"></div>
+      <button id="modalOk" onclick="closeSuccess()">OK</button>
+    </div>
+  </div>
+
   <script>
     const LIFF_ID = "2012195926-1eZDGU46";
     const API_URL = "https://script.google.com/macros/s/AKfycbzKVqXeNyqzCWa9iG8rPjKNyjkTh0sl1u_jvsrd7yJVXZT9eHvNoG7TTWNzKR_aLJ0a/exec"; // เช่น https://script.google.com/macros/s/xxxx/exec
 
     let idToken = "";
+    let isSaving = false;
 
     const statusBox = document.getElementById("status");
     const orderBtn = document.getElementById("orderBtn");
@@ -251,151 +339,3 @@
     }
 
     function makeEl(tag, cls, text) {
-      const e = document.createElement(tag);
-      e.className = cls;
-      if (text) e.textContent = text;
-      return e;
-    }
-
-    // แสดงรายการออเดอร์ (ใหม่ไปเก่า) ใช้ textContent เพื่อความปลอดภัย
-    function renderOrders(orders) {
-      const box = document.getElementById("orderList");
-      box.innerHTML = "";
-
-      if (!orders || orders.length === 0) {
-        box.className = "empty-orders";
-        box.textContent = "ยังไม่มีออเดอร์";
-        return;
-      }
-
-      box.className = "";
-
-      orders.forEach(item => {
-        const card = makeEl("div", "order-card");
-        if (item.order) card.appendChild(makeEl("div", "order-item", item.order));
-        card.appendChild(makeEl("div", "order-name", item.name || "-"));
-        if (item.address) card.appendChild(makeEl("div", "order-line", item.address));
-        if (item.zipcode) card.appendChild(makeEl("div", "order-line", item.zipcode));
-        if (item.phone) card.appendChild(makeEl("div", "order-line", item.phone));
-        box.appendChild(card);
-      });
-    }
-
-    async function loadOrders() {
-      const box = document.getElementById("orderList");
-      try {
-        const result = await callApi({ action: "getOrders", idToken: idToken });
-        renderOrders(result.orders);
-      } catch (error) {
-        box.className = "empty-orders";
-        box.textContent = "โหลดรายการออเดอร์ไม่สำเร็จ: " +
-          (error && error.message ? error.message : error);
-      }
-    }
-
-    async function startLine() {
-      setButtonsEnabled(false);
-      setStatus("Connecting to LINE...");
-
-      try {
-        if (typeof liff === "undefined") {
-          throw new Error("โหลด LINE SDK ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ");
-        }
-
-        if (API_URL.includes("ใส่_")) {
-          throw new Error("ยังไม่ได้ใส่ API_URL ของ GAS");
-        }
-
-        await liff.init({ liffId: LIFF_ID });
-
-        if (!liff.isLoggedIn()) {
-          setStatus("Connecting to LINE...");
-          liff.login();
-          return;
-        }
-
-        idToken = liff.getIDToken();
-        if (!idToken) {
-          throw new Error("ไม่พบ ID Token กรุณาตรวจสอบว่า LIFF เปิด Scope openid แล้ว");
-        }
-
-        setStatus("Loading...");
-        const customer = await callApi({ action: "getCustomer", idToken });
-
-        if (customer && customer.found) {
-          document.getElementById("name").value = customer.name || "";
-          document.getElementById("address").value = customer.address || "";
-          document.getElementById("zipcode").value = customer.zipcode || "";
-          document.getElementById("phone").value = customer.phone || "";
-          autoGrow(document.getElementById("address"));
-          setStatus("Existing address loaded");
-        } else {
-          setStatus("กรอกข้อมูลจัดส่ง");
-        }
-
-        setButtonsEnabled(true);
-        loadOrders();
-
-      } catch (error) {
-        console.error("LIFF error:", error);
-        setStatus("Connection failed" + (error && error.message ? error.message : error));
-      }
-    }
-
-    async function submitData(mode) {
-      if (!idToken) {
-        setStatus("ยังยืนยันบัญชี LINE ไม่สำเร็จ กรุณาเปิดหน้าเว็บใหม่");
-        return;
-      }
-
-      const data = {
-        order: document.getElementById("order").value.trim(),
-        name: document.getElementById("name").value.trim(),
-        address: document.getElementById("address").value.trim(),
-        zipcode: document.getElementById("zipcode").value.trim(),
-        phone: document.getElementById("phone").value.trim()
-      };
-
-      if (!data.name || !data.address || !data.zipcode || !data.phone) {
-        setStatus("❗ กรอกชื่อ ที่อยู่ รหัสไปรษณีย์ และเบอร์โทรให้ครบ");
-        return;
-      }
-
-      if (mode === "newOrder" && !data.order) {
-        setStatus("❗ กรอกรอบพรี/สินค้าก่อนบันทึกออเดอร์ใหม่");
-        return;
-      }
-
-      setButtonsEnabled(false);
-      setStatus("Saving...");
-
-      try {
-        const result = await callApi({
-          action: "saveSubmission",
-          idToken: idToken,
-          mode: mode,
-          order: data.order,
-          name: data.name,
-          address: data.address,
-          zipcode: data.zipcode,
-          phone: data.phone
-        });
-
-        setStatus("✅ " + result.message);
-        if (mode === "newOrder") {
-          const orderBox = document.getElementById("order");
-          orderBox.value = "";
-          autoGrow(orderBox);
-        }
-        loadOrders();
-      } catch (error) {
-        setStatus("Failed to save" + (error && error.message ? error.message : error));
-      }
-
-      setButtonsEnabled(true);
-    }
-
-    startLine();
-  </script>
-</body>
-</html>
